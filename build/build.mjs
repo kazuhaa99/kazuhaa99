@@ -34,8 +34,21 @@ const arrow = (x, y, w, stroke) => line(`M${x} ${y}h${w}m-3.500-3.500l3.500 3.50
 const svg = (w, h, label, body, style = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${label}"><title>${label}</title>${style}${body}</svg>\n`;
 const save = (name, content) => { writeFileSync(new URL(name, OUT), content); console.log(name.padEnd(34), (content.length / 1024).toFixed(0) + ' KB'); };
 
-const bands = (paths, t, echo = false) => rect(0, 0, 2000, 2000, t.sea[0]) + paths.map((d, i) =>
-  `<path${echo ? ` class="i" style="animation-delay:${n(i * 0.42)}s"` : ''} d="${d}" fill="${t.sea[Math.min(5, Math.floor((i + 1) / 2))]}" stroke="${t.iso}" stroke-opacity="${t.isoA}" stroke-width=".8"/>`).join('');
+// GitHub rewrites the whole media attribute of a themed <source> when a theme is picked by hand, so a query
+// such as "narrow and dark" would leak to wide screens. A phone gets one file that switches the theme itself.
+const phone = {};
+const publish = (file, mode, content) => {
+  if (!file.endsWith('-phone')) return save(`${file}-${mode}.svg`, content);
+  (phone[file] ??= {})[mode] = content;
+  if (mode !== 'dark') return;
+  const inner = (text) => text.replace(/^<svg[^>]*><title>.*?<\/title>/, '').replace(/<\/svg>\n$/, '');
+  const { light, dark } = phone[file];
+  save(`${file}.svg`, `${light.match(/^<svg[^>]*><title>.*?<\/title>/)[0]}<style>.on-dark{display:none}@media (prefers-color-scheme:dark){.on-dark{display:inline}.on-light{display:none}}</style>`
+    + `<g class="on-light">${inner(light)}</g><g class="on-dark">${inner(dark)}</g></svg>\n`);
+};
+
+const bands = (paths, t, echo) => rect(0, 0, 2000, 2000, t.sea[0]) + paths.map((d, i) =>
+  `<path${echo ? ` class="${echo}" style="animation-delay:${n(i * 0.42)}s"` : ''} d="${d}" fill="${t.sea[Math.min(5, Math.floor((i + 1) / 2))]}" stroke="${t.iso}" stroke-opacity="${t.isoA}" stroke-width=".8"/>`).join('');
 
 /* ── Header: the name is an island, the isobaths run around it ─────────────── */
 
@@ -80,9 +93,9 @@ function header(file, w, h, name, nick, step) {
   for (let i = 0; i * side < h - 1; i++) frame += i % 2 ? '' : `M0 ${n(i * side)}h5v${n(side)}h-5zM${w - 5} ${n(i * side)}h5v${n(side)}h-5z`;
 
   for (const [mode, t] of Object.entries(THEMES)) {
-    const style = `<style>.i{animation:e 11s ease-in-out infinite}@keyframes e{0%,16%,100%{stroke-opacity:${t.isoA}}6%{stroke-opacity:.8}}@media (prefers-reduced-motion:reduce){.i{animation:none}}</style>`;
-    save(`${file}-${mode}.svg`, svg(w, h, 'Assanali, kazuhaa99',
-      `<clipPath id="c"><rect width="${w}" height="${h}" rx="10"/></clipPath><g clip-path="url(#c)">${bands(paths, t, true)}`
+    const style = `<style>.${mode}{animation:e-${mode} 11s ease-in-out infinite}@keyframes e-${mode}{0%,16%,100%{stroke-opacity:${t.isoA}}6%{stroke-opacity:.8}}@media (prefers-reduced-motion:reduce){.${mode}{animation:none}}</style>`;
+    publish(file, mode, svg(w, h, 'Assanali, kazuhaa99',
+      `<clipPath id="c-${mode}"><rect width="${w}" height="${h}" rx="10"/></clipPath><g clip-path="url(#c-${mode})">${bands(paths, t, mode)}`
       + `<g fill-opacity="${t.soundA}">${soundings.map(([x, y, m]) => text(String(m), x, y, t.sound, { font: 'mono', size: 10 })).join('')}</g>`
       + `<path fill="${t.land}" d="${outline(land, 1)}"/><path fill="${t.land}" d="${outline(second)}"/>`
       + `<path fill="${t.iso}" fill-opacity=".55" d="${frame}"/><rect x="5" y="5" width="${w - 10}" height="${h - 10}" fill="none" stroke="${t.iso}" stroke-opacity=".55"/></g>`, style));
@@ -232,8 +245,8 @@ function card({ file, repo, title, about, stack, art }) {
   const lines = wrapText(about, w - 48, 400, 14.5);
   if (lines.length > 2) throw new Error(`${repo}: ${lines.length} lines`);
   for (const [mode, t] of Object.entries(THEMES)) {
-    save(`${file}-${mode}.svg`, svg(w, h + GAP, `${title}: ${about}`,
-      `<clipPath id="c"><rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="9.500"/></clipPath><g clip-path="url(#c)">${rect(0, 0, w, h, t.card)}`
+    publish(file, mode, svg(w, h + GAP, `${title}: ${about}`,
+      `<clipPath id="c-${mode}"><rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="9.500"/></clipPath><g clip-path="url(#c-${mode})">${rect(0, 0, w, h, t.card)}`
       + `<svg width="${w}" height="${pic}">${quiet(paths, t)}</svg>${ART[art](t, w, pic)}${rect(0, pic, w, 1, t.edge)}`
       + text(title, 24, pic + 34, t.ink, { font: 600, size: 20 })
       + lines.map((l, i) => text(l, 24, pic + 58 + i * 20, t.ink2, { size: 14.5 })).join('')
@@ -251,10 +264,10 @@ function lead(file, w, h, wide) {
   const paths = seabed('isobath', pw, ph), size = wide ? 16 : 15.5;
   const lines = wrapText(about, (wide ? px : w) - left * 2, 400, size);
   for (const [mode, t] of Object.entries(THEMES)) {
-    save(`${file}-${mode}.svg`, svg(w, h, `Isobath: ${about}`,
-      `<clipPath id="c"><rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="9.500"/></clipPath><clipPath id="l"><rect width="20" height="20" rx="5"/></clipPath><g clip-path="url(#c)">${rect(0, 0, w, h, t.card)}`
+    publish(file, mode, svg(w, h, `Isobath: ${about}`,
+      `<clipPath id="c-${mode}"><rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="9.500"/></clipPath><clipPath id="l-${mode}"><rect width="20" height="20" rx="5"/></clipPath><g clip-path="url(#c-${mode})">${rect(0, 0, w, h, t.card)}`
       + `<svg x="${px}" y="${py}" width="${pw}" height="${ph}">${quiet(paths, t)}${ART.isobath(t, pw, ph)}</svg>${wide ? rect(px, 0, 1, h, t.edge) : rect(0, ph, w, 1, t.edge)}`
-      + `<g transform="translate(${left} ${top}) scale(1.9)" clip-path="url(#l)">${LOGO}</g>`
+      + `<g transform="translate(${left} ${top}) scale(1.9)" clip-path="url(#l-${mode})">${LOGO}</g>`
       + text('Isobath', left + 52, top + 28.5, t.ink, { font: 600, size: 28, track: -0.3 })
       + lines.map((l, i) => text(l, left, top + 70 + i * 23, t.ink2, { size })).join('')
       + text(stack.join('  '), left, h - (wide ? 32 : 24), t.ink3, { font: 'mono', size: 12.5 })

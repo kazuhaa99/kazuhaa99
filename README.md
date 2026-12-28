@@ -1,7 +1,6 @@
 <p align="center">
   <picture>
-    <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="assets/header-phone-dark.svg">
-    <source media="(max-width: 767px)" srcset="assets/header-phone-light.svg">
+    <source media="(max-width: 767px)" srcset="assets/header-phone.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg">
     <img src="assets/header-light.svg" width="840" alt="Assanali, kazuhaa99. The name is drawn as an island on a depth chart.">
   </picture>
@@ -11,8 +10,7 @@ I build desktop apps, web services and tools for music and games, mostly in Type
 
 <p align="center">
   <a href="https://github.com/kazuhaa99/isobath"><picture>
-    <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="assets/isobath-phone-dark.svg">
-    <source media="(max-width: 767px)" srcset="assets/isobath-phone-light.svg">
+    <source media="(max-width: 767px)" srcset="assets/isobath-phone.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/isobath-dark.svg">
     <img src="assets/isobath-light.svg" width="840" alt="Isobath: an SSH server that looks like a small desktop. Electron, React, TypeScript.">
   </picture></a>
